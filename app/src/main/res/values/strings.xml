@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Repwise</string>
+    <string name="channel_workout">Workout reminders</string>
+    <string name="channel_nutrition">Meal &amp; hydration reminders</string>
+    <string name="channel_progress">Progress &amp; weigh-ins</string>
+    <string name="channel_timer">Rest timer</string>
+</resources>
