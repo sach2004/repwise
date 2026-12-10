@@ -183,6 +183,7 @@ fun ProgressContent(s: ProgressState, today: LocalDate, onBody: () -> Unit, onHi
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter)) {
             if (s.sessions.isEmpty()) {
                 RCard { EmptyState("Your first session starts the story", "Consistency, records and trends show up here after you train.") }
+                Spacer(Modifier.height(Spacing.m))
             }
             s.streak?.let { st ->
                 RCard {

@@ -2,7 +2,9 @@ package com.repwise.app.ui.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -24,7 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -160,16 +162,16 @@ fun HomeContent(
                 Text(active.dayName, style = R.type.displaySmall, color = c.textPrimary)
                 Text("Pick up where you left off.", style = R.type.body, color = c.textSecondary)
                 Spacer(Modifier.height(Spacing.l))
-                PrimaryButton("Resume workout", onResume, icon = Icons.Outlined.PlayArrow)
+                PrimaryButton("Resume workout", onResume, icon = Icons.Rounded.PlayArrow)
             }
             next != null -> TodayCard(s, next, onStartDay)
             !s.loading -> RCard { Text("Your plan is being prepared…", style = R.type.body, color = c.textSecondary) }
         }
 
         Spacer(Modifier.height(Spacing.m))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
             s.targets?.let { t ->
-                RCard(Modifier.weight(1f), onClick = onNutrition) {
+                RCard(Modifier.weight(1f).fillMaxHeight(), onClick = onNutrition) {
                     Text("Food", style = R.type.label, color = c.textSecondary)
                     Spacer(Modifier.height(Spacing.m))
                     MetricRing((s.kcal / t.calories).toFloat(), 96.dp, 9.dp, c.accent, Modifier.align(Alignment.CenterHorizontally)) {
@@ -183,7 +185,7 @@ fun HomeContent(
                 }
             }
             s.profile?.let { p ->
-                RCard(Modifier.weight(1f), onClick = onProgress) {
+                RCard(Modifier.weight(1f).fillMaxHeight(), onClick = onProgress) {
                     Text("This week", style = R.type.label, color = c.textSecondary)
                     Spacer(Modifier.height(Spacing.m))
                     val st = s.streak
@@ -269,8 +271,8 @@ private fun TodayCard(s: HomeState, next: PlannedDay, onStartDay: (Int) -> Unit)
             val more = next.exercises.size - 3
             if (more > 0) Text("and $more more", style = R.type.caption, color = c.textTertiary, modifier = Modifier.padding(start = 48.dp, top = 2.dp))
             Spacer(Modifier.height(Spacing.l))
-            if (due) PrimaryButton("Start workout", { onStartDay(s.nextDayIndex) }, icon = Icons.Outlined.PlayArrow)
-            else SecondaryButton("Train anyway", { onStartDay(s.nextDayIndex) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.PlayArrow)
+            if (due) PrimaryButton("Start workout", { onStartDay(s.nextDayIndex) }, icon = Icons.Rounded.PlayArrow)
+            else SecondaryButton("Train anyway", { onStartDay(s.nextDayIndex) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.PlayArrow)
             if (!due) Text("Resting is part of the plan. Nothing is lost.", style = R.type.caption, color = c.textTertiary, modifier = Modifier.padding(top = Spacing.s).align(Alignment.CenterHorizontally))
         }
     }

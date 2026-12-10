@@ -408,8 +408,16 @@ fun TargetsScreen(onBack: () -> Unit, vm: TargetsViewModel = hiltViewModel()) {
                 }
             }
             SectionLabel("How these were calculated")
-            t.explanation.forEach { Text("• $it", style = R.type.body, color = c.textPrimary, modifier = Modifier.padding(vertical = 4.dp)) }
-            Text("Sources: Mifflin–St Jeor (Frankenfield 2005), protein: Morton 2018, ISSN 2017; water: EFSA 2010. See Learn → Why protein matters.", style = R.type.caption, color = c.textTertiary, modifier = Modifier.padding(top = Spacing.s))
+            RowGroup {
+                t.explanation.forEachIndexed { i, line ->
+                    if (i > 0) Divider()
+                    CalcStep(i + 1, line)
+                }
+            }
+            Text(
+                "Sources: Mifflin–St Jeor (Frankenfield 2005), Morton 2018, ISSN 2017, EFSA 2010. More in Learn.",
+                style = R.type.caption, color = c.textTertiary, modifier = Modifier.padding(top = Spacing.m, start = 4.dp, end = 4.dp),
+            )
 
             SectionLabel("Adjust manually")
             if (!editing) {
@@ -434,6 +442,32 @@ fun TargetsScreen(onBack: () -> Unit, vm: TargetsViewModel = hiltViewModel()) {
                 })
             }
             Spacer(Modifier.height(Spacing.xl))
+        }
+    }
+}
+
+/**
+ * One step of the target calculation. The first sentence carries the number and reads first; any
+ * caveats after it sit underneath in a quieter style.
+ */
+@Composable
+private fun CalcStep(n: Int, line: String) {
+    val c = R.colors
+    // Split at the first sentence end (". " followed by a capital), not at abbreviations like "incl.".
+    val cut = Regex("""\. (?=[A-Z])""").find(line)?.range?.first
+    val lead = (if (cut != null) line.substring(0, cut + 1) else line).trim()
+    val rest = cut?.let { line.substring(it + 2).trim() }
+    Row(Modifier.fillMaxWidth().padding(vertical = Spacing.m)) {
+        Box(Modifier.size(24.dp).clip(CircleShape).background(c.surfaceAlt), contentAlignment = Alignment.Center) {
+            Text("$n", style = R.type.caption, color = c.textSecondary)
+        }
+        Spacer(Modifier.width(Spacing.m))
+        Column(Modifier.weight(1f)) {
+            Text(lead, style = R.type.bodyStrong, color = c.textPrimary)
+            if (!rest.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(rest, style = R.type.label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, lineHeight = R.type.label.lineHeight * 1.1f), color = c.textSecondary)
+            }
         }
     }
 }

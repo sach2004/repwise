@@ -382,7 +382,7 @@ fun ExerciseLibraryContent(profile: UserProfile?, onBack: () -> Unit, onExercise
                 Column(Modifier.pressable(scale = 0.97f) { onExercise(e.id) }.clip(RoundedCornerShape(Spacing.cardRadius)).background(c.surface).padding(Spacing.s)) {
                     ExerciseThumb(e, Modifier.fillMaxWidth().aspectRatio(1.1f))
                     Column(Modifier.padding(horizontal = 6.dp, vertical = Spacing.s)) {
-                        Text(e.name, style = R.type.bodyStrong, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(e.name, style = R.type.bodyStrong, color = c.textPrimary, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(e.primary.joinToString { it.label }, style = R.type.caption, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }

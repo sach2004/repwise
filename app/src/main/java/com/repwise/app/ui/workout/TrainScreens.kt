@@ -31,9 +31,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Tune
@@ -135,8 +135,8 @@ fun TrainContent(
                     }
                 }
                 Spacer(Modifier.height(Spacing.l))
-                if (s.inProgress != null) PrimaryButton("Resume ${s.inProgress.dayName}", onResume, icon = Icons.Outlined.PlayArrow)
-                else PrimaryButton("Start ${program.days.getOrNull(s.nextIndex)?.name ?: "workout"}", { onPreview(s.nextIndex) }, icon = Icons.Outlined.PlayArrow)
+                if (s.inProgress != null) PrimaryButton("Resume ${s.inProgress.dayName}", onResume, icon = Icons.Rounded.PlayArrow)
+                else PrimaryButton("Start ${program.days.getOrNull(s.nextIndex)?.name ?: "workout"}", { onPreview(s.nextIndex) }, icon = Icons.Rounded.PlayArrow)
             }
             SectionLabel("Your week")
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
@@ -171,7 +171,12 @@ private fun DayCard(d: PlannedDay, isNext: Boolean, open: Boolean, onToggle: () 
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(d.name, style = R.type.headline, color = c.textPrimary)
-                    if (isNext) { Spacer(Modifier.width(Spacing.s)); Pill("Next", color = c.onAccent, background = c.accent) }
+                    if (isNext) {
+                        Spacer(Modifier.width(Spacing.s))
+                        Box(Modifier.clip(CircleShape).background(c.accent).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                            Text("Next", style = R.type.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = c.onAccent)
+                        }
+                    }
                 }
                 Text("${d.focus}, about ${DurationEstimator.minutes(d.exercises)} min", style = R.type.caption, color = c.textSecondary)
                 Spacer(Modifier.height(Spacing.m))
@@ -301,7 +306,7 @@ fun SessionPreviewScreen(dayIndex: Int, onBack: () -> Unit, onStarted: () -> Uni
             }
             Spacer(Modifier.height(Spacing.l))
         }
-        PrimaryButton(if (s.starting) "Starting…" else "Start workout", { vm.start(onStarted) }, Modifier.padding(Spacing.gutter), enabled = s.plan != null && !s.starting, icon = Icons.Outlined.PlayArrow)
+        PrimaryButton(if (s.starting) "Starting…" else "Start workout", { vm.start(onStarted) }, Modifier.padding(Spacing.gutter), enabled = s.plan != null && !s.starting, icon = Icons.Rounded.PlayArrow)
     }
 }
 
