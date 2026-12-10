@@ -466,9 +466,13 @@ private fun DrawScope.drawFigure(
             val s1 = A + d * 0.16f + o1; val mid = A + d * 0.42f + (o1 + o2) * 0.6f; val s2 = A + d * 0.84f + o2
             val r1 = m.len(ra * 0.5f); val rMid = m.len((ra + rb) * 0.36f); val r2 = m.len(rb * 0.36f)
             if (glow) {
-                val haloA = (0.16f + 0.22f * effort)
-                capsule(m.p(s1), m.p(mid), r1 * 2.6f, rMid * 2.6f, Brush.linearGradient(listOf(pal.accent.copy(alpha = haloA * 0.5f), pal.accent.copy(alpha = haloA * 0.5f))))
-                capsule(m.p(mid), m.p(s2), rMid * 2.6f, r2 * 2.6f, Brush.linearGradient(listOf(pal.accent.copy(alpha = haloA * 0.5f), pal.accent.copy(alpha = haloA * 0.5f))))
+                // Two soft layers read as a glow without becoming a blotch.
+                val haloA = (if (pal.isDark) 0.10f else 0.07f) + 0.12f * effort
+                listOf(1.9f to haloA * 0.45f, 1.4f to haloA).forEach { (k, al) ->
+                    val halo = Brush.linearGradient(listOf(pal.accent.copy(alpha = al), pal.accent.copy(alpha = al)))
+                    capsule(m.p(s1), m.p(mid), r1 * k, rMid * k, halo)
+                    capsule(m.p(mid), m.p(s2), rMid * k, r2 * k, halo)
+                }
             }
             val brush = Brush.linearGradient(listOf(ember, lerp(ember, Color.White, if (pal.isDark) 0.22f * effort else 0.12f * effort)), m.p(s1), m.p(s2))
             capsule(m.p(s1), m.p(mid), r1, rMid, brush)
@@ -492,6 +496,7 @@ private fun DrawScope.drawFigure(
     fun head() {
         val c = P(Joint.HEAD)
         val r = m.len(Body.HEAD_R)
+        capsule(P(Joint.NECK), c, m.len(0.024f), m.len(0.022f), Brush.linearGradient(listOf(pal.shade, pal.shade)))
         drawCircle(Brush.radialGradient(listOf(pal.figure, pal.figure, pal.shade), Offset(c.x - r * 0.3f, c.y - r * 0.35f), r * 1.5f), r, c)
     }
 
@@ -506,12 +511,12 @@ private fun DrawScope.drawFigure(
         // Torso: chest side is clockwise of hip→neck when facing +x.
         val hip = P(Joint.HIP); val neck = P(Joint.NECK)
         capsule(hip, neck, m.len(wTorsoHip), m.len(wTorsoChest * 0.82f), shading(hip, neck, m.len(wTorsoChest), pal.figure, pal.shade))
-        muscleOverlay(Joint.HIP, Joint.NECK, wTorsoHip * 1.25f, wTorsoChest * 1.1f, Seg.TORSO, anteriorCcw = false)
+        muscleOverlay(Joint.HIP, Joint.NECK, wTorsoHip, wTorsoChest * 0.95f, Seg.TORSO, anteriorCcw = false)
         if (Muscle.GLUTES in muscles) {
             val n = J(Joint.NECK) - J(Joint.HIP); val ln = n.length()
             val back = Vec2(-n.y / ln, n.x / ln)
             val gc = m.p(J(Joint.HIP) + back * 0.022f + n * (0.04f / ln))
-            if (glow) drawCircle(pal.accent.copy(alpha = 0.14f + 0.2f * effort), m.len(0.06f), gc)
+            if (glow) { drawCircle(pal.accent.copy(alpha = 0.06f + 0.08f * effort), m.len(0.062f), gc); drawCircle(pal.accent.copy(alpha = 0.1f + 0.12f * effort), m.len(0.046f), gc) }
             drawCircle(ember, m.len(0.032f), gc)
         }
         head()
@@ -523,7 +528,7 @@ private fun DrawScope.drawFigure(
         limb(Joint.SHOULDER, Joint.ELBOW, wShoulder, wElbow, true)
         muscleOverlay(Joint.SHOULDER, Joint.ELBOW, wShoulder, wElbow, Seg.UPPER_ARM, true)
         if (muscles.any { it == Muscle.SIDE_DELTS || it == Muscle.FRONT_DELTS || it == Muscle.REAR_DELTS }) {
-            if (glow) drawCircle(pal.accent.copy(alpha = 0.14f + 0.2f * effort), m.len(0.055f), P(Joint.SHOULDER))
+            if (glow) { drawCircle(pal.accent.copy(alpha = 0.06f + 0.08f * effort), m.len(0.058f), P(Joint.SHOULDER)); drawCircle(pal.accent.copy(alpha = 0.1f + 0.12f * effort), m.len(0.043f), P(Joint.SHOULDER)) }
             drawCircle(ember, m.len(0.03f), P(Joint.SHOULDER))
         }
         limb(Joint.ELBOW, Joint.HAND, wElbow, wWrist, true)
@@ -549,7 +554,7 @@ private fun DrawScope.drawFigure(
         seg(shR, P(Joint.ELBOW), wShoulder, wElbow); seg(P(Joint.ELBOW), P(Joint.HAND), wElbow, wWrist)
         if (upperHot) {
             listOf(shL, shR).forEach { s ->
-                if (glow) drawCircle(pal.accent.copy(alpha = 0.14f + 0.2f * effort), m.len(0.06f), s)
+                if (glow) { drawCircle(pal.accent.copy(alpha = 0.06f + 0.08f * effort), m.len(0.062f), s); drawCircle(pal.accent.copy(alpha = 0.1f + 0.12f * effort), m.len(0.047f), s) }
                 drawCircle(ember, m.len(0.034f), s)
             }
         }
@@ -572,7 +577,7 @@ private fun DrawScope.drawFigure(
             is Prop.Barbell -> {
                 val c = m.p(J(p.at) + Vec2(p.dx, p.dy))
                 val r = m.len(p.plateRadius)
-                drawCircle(Brush.radialGradient(listOf(eq.copy(alpha = 0.55f), eq.copy(alpha = 0.3f)), c, r), r, c)
+                drawCircle(Brush.radialGradient(listOf(eq.copy(alpha = 0.3f), eq.copy(alpha = 0.16f)), c, r), r, c)
                 drawCircle(eq, r, c, style = Stroke(m.len(0.012f)))
                 drawCircle(eq, r * 0.62f, c, style = Stroke(m.len(0.005f)))
                 drawCircle(eq, m.len(0.016f), c)
