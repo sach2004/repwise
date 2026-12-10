@@ -3,9 +3,24 @@ package com.repwise.app.ui.onboarding
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.IntOffset
+import com.repwise.app.animation.ExerciseDemo
+import com.repwise.app.content.exercise.ExerciseCatalog
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,14 +64,22 @@ fun OnboardingScreen(onDone: () -> Unit, vm: OnboardingViewModel = hiltViewModel
     val f by vm.form.collectAsStateWithLifecycle()
     BackHandler(enabled = f.step > 0) { vm.back() }
     Column(Modifier.fillMaxSize().background(R.colors.bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        if (f.step > 0) {
+        AnimatedVisibility(f.step > 0) {
             Row(Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.m), verticalAlignment = Alignment.CenterVertically) {
-                LinearMeter(f.step / vm.lastStep.toFloat(), R.colors.accent, Modifier.weight(1f), height = 4.dp)
-                Spacer(Modifier.padding(start = Spacing.m))
-                Text("${f.step} of ${vm.lastStep}", style = R.type.caption, color = R.colors.textTertiary)
+                LinearMeter(f.step / vm.lastStep.toFloat(), R.colors.accent, Modifier.weight(1f), height = 5.dp)
+                Spacer(Modifier.width(Spacing.m))
+                Text("${f.step} of ${vm.lastStep}", style = R.type.label, color = R.colors.textTertiary)
             }
         }
-        AnimatedContent(f.step, transitionSpec = { fadeIn() togetherWith fadeOut() }, modifier = Modifier.weight(1f), label = "step") { step ->
+        AnimatedContent(
+            f.step,
+            transitionSpec = {
+                val dir = if (targetState > initialState) 1 else -1
+                (slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 380f, visibilityThreshold = IntOffset(1, 1))) { it / 3 * dir } + fadeIn(tween(220, delayMillis = 60))) togetherWith
+                    (slideOutHorizontally(spring(dampingRatio = 0.9f, stiffness = 380f, visibilityThreshold = IntOffset(1, 1))) { -it / 4 * dir } + fadeOut(tween(160)))
+            },
+            modifier = Modifier.weight(1f), label = "step",
+        ) { step ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter, vertical = Spacing.l)) {
                 when (step) {
                     0 -> Welcome()
@@ -70,7 +93,7 @@ fun OnboardingScreen(onDone: () -> Unit, vm: OnboardingViewModel = hiltViewModel
             }
         }
         Row(Modifier.fillMaxWidth().padding(Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.m), verticalAlignment = Alignment.CenterVertically) {
-            if (f.step > 0) SecondaryButton("Back", vm::back)
+            AnimatedVisibility(f.step > 0) { IconCircle(Icons.AutoMirrored.Outlined.ArrowBack, "Back", vm::back, size = 58.dp) }
             PrimaryButton(
                 text = when { f.step == 0 -> "Get started"; f.step == vm.lastStep -> if (f.saving) "Building your plan…" else "Build my plan"; else -> "Continue" },
                 onClick = { if (f.step == vm.lastStep) vm.finish(onDone) else vm.next() },
@@ -83,37 +106,36 @@ fun OnboardingScreen(onDone: () -> Unit, vm: OnboardingViewModel = hiltViewModel
 
 @Composable
 private fun StepTitle(title: String, why: String) {
-    Text(title, style = R.type.title, color = R.colors.textPrimary)
+    Text(title, style = R.type.display, color = R.colors.textPrimary)
     Spacer(Modifier.height(Spacing.s))
     Text(why, style = R.type.body, color = R.colors.textSecondary)
-    Spacer(Modifier.height(Spacing.xl))
+    Spacer(Modifier.height(Spacing.l))
 }
 
+private val welcomeDemos = listOf("barbell_back_squat", "barbell_bench_press", "barbell_rdl", "pull_up", "lateral_raise", "hip_thrust")
+
 @Composable
-private fun Welcome() {
-    Spacer(Modifier.height(Spacing.xxl))
-    Text("Repwise", style = R.type.display, color = R.colors.textPrimary)
+internal fun Welcome() {
+    val c = R.colors
+    val demos = remember { welcomeDemos.mapNotNull { ExerciseCatalog.get(it) }.ifEmpty { ExerciseCatalog.all.take(4) } }
+    var i by remember { mutableIntStateOf(0) }
+    LaunchedEffect(demos) { while (true) { delay(3600); i = (i + 1) % demos.size } }
     Spacer(Modifier.height(Spacing.m))
-    Text("A training plan built around your goals, schedule and equipment — with clear demonstrations, smart progression and simple nutrition tracking.", style = R.type.body, color = R.colors.textSecondary)
-    Spacer(Modifier.height(Spacing.xl))
-    listOf(
-        "What to do today" to "A coherent programme that adapts when life gets in the way.",
-        "How to do it" to "Every exercise has an animated demonstration and cues.",
-        "How much to lift" to "Weights go up only when your performance says so.",
-        "What to eat" to "Explained calorie and protein targets, with Indian foods.",
-    ).forEach { (t, b) ->
-        Column(Modifier.padding(vertical = Spacing.s)) {
-            Text(t, style = R.type.bodyStrong, color = R.colors.textPrimary)
-            Text(b, style = R.type.body, color = R.colors.textSecondary)
+    AnimatedContent(demos[i], transitionSpec = { fadeIn(tween(500)) togetherWith fadeOut(tween(400)) }, label = "welcomeDemo") { e ->
+        Column {
+            ExerciseDemo(e, compact = true, aspect = 1.15f)
+            Text(e.name, style = R.type.caption, color = c.textTertiary, modifier = Modifier.padding(top = Spacing.s, start = 4.dp))
         }
     }
     Spacer(Modifier.height(Spacing.xl))
-    RCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Lock, null, tint = R.colors.textSecondary)
-            Spacer(Modifier.padding(start = Spacing.m))
-            Text("Your data stays on this phone. Repwise has no account, no ads and no internet access.", style = R.type.caption, color = R.colors.textSecondary)
-        }
+    Text("Repwise", style = R.type.hero, color = c.textPrimary)
+    Spacer(Modifier.height(Spacing.s))
+    Text("A plan built around your goals, your week and your equipment. Every exercise shown, every weight earned.", style = R.type.body, color = c.textSecondary)
+    Spacer(Modifier.height(Spacing.l))
+    Row(Modifier.clip(RoundedCornerShape(16.dp)).background(c.surface).padding(Spacing.m), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.Lock, null, tint = c.textSecondary, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(Spacing.m))
+        Text("Stays on this phone. No account, no ads, no internet access.", style = R.type.caption, color = c.textSecondary)
     }
 }
 

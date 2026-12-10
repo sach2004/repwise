@@ -6,6 +6,9 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -169,31 +172,45 @@ class ProgressViewModel @Inject constructor(
 @Composable
 fun ProgressScreen(onBody: () -> Unit, onHistory: () -> Unit, onSession: (Long) -> Unit, vm: ProgressViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
+    ProgressContent(s, LocalDate.now(), onBody, onHistory, onSession, onTogglePause = { vm.togglePause() })
+}
+
+@Composable
+fun ProgressContent(s: ProgressState, today: LocalDate, onBody: () -> Unit, onHistory: () -> Unit, onSession: (Long) -> Unit, onTogglePause: () -> Unit) {
     val c = R.colors
     Column(Modifier.fillMaxSize().background(c.bg)) {
         ScreenHeader("Progress")
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter)) {
             if (s.sessions.isEmpty()) {
-                RCard { EmptyState("No workouts yet", "Your consistency, records and trends will appear here after your first session.") }
+                RCard { EmptyState("Your first session starts the story", "Consistency, records and trends show up here after you train.") }
             }
             s.streak?.let { st ->
                 RCard {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("${st.current}", style = R.type.hero, color = if (st.current > 0) c.accentInk else c.textPrimary)
+                        Spacer(Modifier.width(Spacing.s))
+                        Column(Modifier.padding(bottom = 10.dp)) {
+                            Text(if (st.current == 1) "week" else "weeks", style = R.type.title, color = c.textPrimary)
+                            Text("in a row on plan", style = R.type.caption, color = c.textSecondary)
+                        }
+                    }
+                    Spacer(Modifier.height(Spacing.l))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        StatBlock("${st.current} wk", "current streak", accent = st.current > 0)
-                        StatBlock("${st.longest} wk", "best streak")
+                        StatBlock("${st.longest}", "best streak")
+                        StatBlock("${st.thisWeekDone}/${st.thisWeekTarget}", "this week")
                         StatBlock("${s.monthCount}", "this month")
                         StatBlock("${s.sessions.size}", "all time")
                     }
                     Spacer(Modifier.height(Spacing.m))
-                    Text("A week counts when you complete your ${st.thisWeekTarget} planned sessions. Rest days never break it.", style = R.type.caption, color = c.textTertiary)
-                    Row(Modifier.fillMaxWidth().clickable { vm.togglePause() }.padding(top = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (s.thisWeekPaused) "This week is paused (ill or travelling)." else "Ill or travelling? Pause this week.", style = R.type.caption, color = c.textSecondary, modifier = Modifier.weight(1f))
-                        Text(if (s.thisWeekPaused) "Resume" else "Pause", style = R.type.label, color = c.accent)
+                    Text("A week counts when you finish its planned sessions. Rest days never break it.", style = R.type.caption, color = c.textTertiary)
+                    Row(Modifier.fillMaxWidth().padding(top = Spacing.s).pressable(scale = 0.98f, onClick = onTogglePause).padding(vertical = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (s.thisWeekPaused) "This week is paused." else "Ill or travelling? Pause this week.", style = R.type.caption, color = c.textSecondary, modifier = Modifier.weight(1f))
+                        Text(if (s.thisWeekPaused) "Resume" else "Pause", style = R.type.label, color = c.textPrimary)
                     }
                 }
             }
-            SectionLabel("Calendar")
-            RCard { MonthCalendar(s.workoutDays, s.profile?.trainingDays ?: emptySet()) }
+            SectionLabel("This month")
+            RCard { MonthCalendar(s.workoutDays, s.profile?.trainingDays ?: emptySet(), today) }
 
             if (s.weekCounts.isNotEmpty()) {
                 SectionLabel("Sessions per week")
@@ -201,11 +218,15 @@ fun ProgressScreen(onBody: () -> Unit, onHistory: () -> Unit, onSession: (Long) 
                     WeekBars(s.weekCounts.map { it.toFloat() }, s.weekLabels.mapIndexed { i, l -> if (i % 2 == 1) l else "" }, c.accent,
                         target = s.profile?.daysPerWeek?.toFloat(), description = "Sessions per week for the last 8 weeks: ${s.weekCounts.joinToString()}")
                 }
-                SectionLabel("Training volume (kg lifted)")
+                SectionLabel("Volume lifted")
                 RCard {
-                    WeekBars(s.weekVolumes.map { it.toFloat() }, s.weekLabels.mapIndexed { i, l -> if (i % 2 == 1) l else "" }, c.textSecondary,
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("%,d".format((s.weekVolumes.lastOrNull() ?: 0.0).toInt()), style = R.type.numberLarge, color = c.textPrimary)
+                        Text(" kg this week", style = R.type.label, color = c.textSecondary, modifier = Modifier.padding(bottom = 6.dp))
+                    }
+                    Spacer(Modifier.height(Spacing.m))
+                    WeekBars(s.weekVolumes.map { it.toFloat() }, s.weekLabels.mapIndexed { i, l -> if (i % 2 == 1) l else "" }, c.textPrimary,
                         description = "Weekly volume for the last 8 weeks")
-                    Text("This week: ${Fmt.int(s.weekVolumes.lastOrNull() ?: 0.0)} kg", style = R.type.caption, color = c.textSecondary)
                 }
             }
 
@@ -214,29 +235,32 @@ fun ProgressScreen(onBody: () -> Unit, onHistory: () -> Unit, onSession: (Long) 
                 RCard {
                     Muscle.TRACKED.filter { it != Muscle.ABS }.forEach { m ->
                         val v = s.muscleSetsThisWeek[m] ?: 0.0
-                        Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(m.label, style = R.type.caption, color = c.textSecondary, modifier = Modifier.size(width = 90.dp, height = 16.dp))
+                        Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(m.label, style = R.type.caption, color = c.textSecondary, modifier = Modifier.width(92.dp))
                             LinearMeter((v / max).toFloat(), if (v >= min) c.positive else c.accent, Modifier.weight(1f))
-                            Text(" ${Fmt.kg(v)}", style = R.type.caption, color = c.textPrimary, modifier = Modifier.size(width = 36.dp, height = 16.dp))
+                            Text(Fmt.kg(v), style = R.type.label, color = c.textPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(36.dp))
                         }
                     }
+                    Spacer(Modifier.height(Spacing.s))
                     Text("Target $min–$max sets. Secondary muscles count as half.", style = R.type.caption, color = c.textTertiary)
                 }
             }
 
             if (s.lifts.isNotEmpty()) {
-                SectionLabel("Strength (estimated 1RM)")
-                RCard {
-                    s.lifts.forEach { l ->
+                SectionLabel("Strength, estimated 1-rep max")
+                RowGroup {
+                    s.lifts.forEachIndexed { i, l ->
+                        if (i > 0) Divider()
                         val change = l.bestE1rm - l.first
-                        Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.padding(vertical = Spacing.m), verticalAlignment = Alignment.CenterVertically) {
+                            ExerciseCatalog.get(l.id)?.let { com.repwise.app.ui.workout.ExerciseThumb(it, Modifier.size(40.dp), round = true); Spacer(Modifier.width(Spacing.m)) }
                             Column(Modifier.weight(1f)) {
                                 Text(l.name, style = R.type.bodyStrong, color = c.textPrimary)
                                 Text("${l.sessions} sessions", style = R.type.caption, color = c.textTertiary)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text("${Fmt.kg(Math.round(l.bestE1rm * 2) / 2.0)} kg", style = R.type.bodyStrong, color = c.textPrimary)
-                                if (change > 0.4) Text("+${Fmt.kg(Math.round(change * 2) / 2.0)} kg", style = R.type.caption, color = c.positive)
+                                Text("${Fmt.kg(Math.round(l.bestE1rm * 2) / 2.0)} kg", style = R.type.number, color = c.textPrimary)
+                                if (change > 0.4) Text("+${Fmt.kg(Math.round(change * 2) / 2.0)} kg", style = R.type.label, color = c.positive)
                             }
                         }
                     }
@@ -248,65 +272,76 @@ fun ProgressScreen(onBody: () -> Unit, onHistory: () -> Unit, onSession: (Long) 
                 val pts = s.weights.map { WeightTrend.Point(LocalDate.ofEpochDay(it.epochDay), it.kg) }
                 val trend = WeightTrend.smooth(pts)
                 if (pts.size >= 2) {
-                    TrendChart(pts.map { it.date.toEpochDay() to it.kg }, trend.map { it.date.toEpochDay() to it.kg }, c.accent, description = "Body weight trend")
-                    Spacer(Modifier.height(Spacing.s))
                     val rate = WeightTrend.weeklyRate(pts)
-                    Text("Trend ${Fmt.kg(Math.round(trend.last().kg * 10) / 10.0)} kg" + (rate?.let { " · ${if (it >= 0) "+" else ""}${"%.2f".format(it)} kg/week" } ?: ""), style = R.type.bodyStrong, color = c.textPrimary)
-                    Text("The line smooths out daily water and food swings.", style = R.type.caption, color = c.textTertiary)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(Fmt.kg(Math.round(trend.last().kg * 10) / 10.0), style = R.type.numberLarge, color = c.textPrimary)
+                        Text(" kg trend" + (rate?.let { ", ${if (it >= 0) "+" else ""}${"%.2f".format(it)} kg a week" } ?: ""), style = R.type.label, color = c.textSecondary, modifier = Modifier.padding(bottom = 6.dp))
+                    }
+                    Spacer(Modifier.height(Spacing.m))
+                    TrendChart(pts.map { it.date.toEpochDay() to it.kg }, trend.map { it.date.toEpochDay() to it.kg }, c.accent, description = "Body weight trend")
+                    Text("The line smooths out daily water and food swings.", style = R.type.caption, color = c.textTertiary, modifier = Modifier.padding(top = Spacing.s))
                 } else {
                     Text("Log your weight a few times a week to see your trend.", style = R.type.body, color = c.textSecondary)
                 }
-                Spacer(Modifier.height(Spacing.s))
-                Text("Weight, measurements & photos ›", style = R.type.label, color = c.accent)
+                Spacer(Modifier.height(Spacing.m))
+                Text("Weight, measurements and photos", style = R.type.label, color = c.textPrimary)
             }
 
             if (s.milestones.isNotEmpty()) {
                 SectionLabel("Milestones")
-                RCard {
-                    s.milestones.forEach { m ->
-                        Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.EmojiEvents, null, tint = c.accent, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.size(Spacing.m))
+                RowGroup {
+                    s.milestones.forEachIndexed { i, m ->
+                        if (i > 0) Divider()
+                        Row(Modifier.padding(vertical = Spacing.m), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(36.dp).clip(CircleShape).background(c.accentSoft), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Outlined.EmojiEvents, null, tint = c.accentInk, modifier = Modifier.size(19.dp))
+                            }
+                            Spacer(Modifier.width(Spacing.m))
                             Column { Text(m.title, style = R.type.bodyStrong, color = c.textPrimary); Text(m.detail, style = R.type.caption, color = c.textSecondary) }
                         }
                     }
                 }
             }
             SectionLabel("History")
-            ListRow("All workouts", subtitle = "${s.sessions.size} completed", onClick = onHistory)
-            s.sessions.take(3).forEach { ses -> ListRow(ses.dayName, subtitle = Fmt.dayOfMillis(ses.startedAt), onClick = { onSession(ses.id) }) }
+            RowGroup {
+                ListRow("All workouts", subtitle = "${s.sessions.size} completed", onClick = onHistory)
+                s.sessions.take(3).forEach { ses -> Divider(); ListRow(ses.dayName, subtitle = Fmt.dayOfMillis(ses.startedAt), onClick = { onSession(ses.id) }) }
+            }
             Spacer(Modifier.height(Spacing.xl))
         }
     }
 }
 
 @Composable
-private fun MonthCalendar(days: Set<LocalDate>, planned: Set<Int>) {
+private fun MonthCalendar(days: Set<LocalDate>, planned: Set<Int>, today: LocalDate) {
     val c = R.colors
-    val month = YearMonth.now()
+    val month = YearMonth.from(today)
     val first = month.atDay(1)
     val offset = first.dayOfWeek.value - 1
-    val today = LocalDate.now()
     Column {
-        Text("${month.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${month.year}", style = R.type.bodyStrong, color = c.textPrimary)
-        Spacer(Modifier.height(Spacing.s))
+        Text("${month.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${month.year}", style = R.type.headline, color = c.textPrimary)
+        Spacer(Modifier.height(Spacing.m))
         Row { (1..7).forEach { Text(Fmt.weekdayShort(it).take(1), style = R.type.caption, color = c.textTertiary, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center) } }
         val cells = offset + month.lengthOfMonth()
         (0 until (cells + 6) / 7).forEach { row ->
-            Row(Modifier.padding(vertical = 3.dp)) {
+            Row(Modifier.padding(vertical = 2.dp)) {
                 (0 until 7).forEach { col ->
                     val dayNum = row * 7 + col - offset + 1
                     Box(Modifier.weight(1f).aspectRatio(1f).padding(3.dp), contentAlignment = Alignment.Center) {
                         if (dayNum in 1..month.lengthOfMonth()) {
                             val d = month.atDay(dayNum)
                             val done = d in days
+                            val isToday = d == today
                             Box(
-                                Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(
-                                    when { done -> c.accent; d == today -> c.accentSoft; else -> androidx.compose.ui.graphics.Color.Transparent },
-                                ),
+                                Modifier.fillMaxSize().clip(CircleShape)
+                                    .background(if (done) c.accent else androidx.compose.ui.graphics.Color.Transparent)
+                                    .then(if (isToday && !done) Modifier.border(1.5.dp, c.textPrimary, CircleShape) else Modifier),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text("$dayNum", style = R.type.caption, color = when { done -> c.onAccent; d.dayOfWeek.value in planned && d.isAfter(today) -> c.textPrimary; else -> c.textTertiary })
+                                Text(
+                                    "$dayNum", style = R.type.label,
+                                    color = when { done -> c.onAccent; isToday -> c.textPrimary; d.dayOfWeek.value in planned && d.isAfter(today) -> c.textPrimary; else -> c.textTertiary },
+                                )
                             }
                         }
                     }

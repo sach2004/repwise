@@ -75,13 +75,68 @@ data class Motion(
 
     fun anchorFor(): Anchor = Anchor(anchor, anchorX, anchorY)
 
-    /** Pose at progress [t] in 0..1 along the keyframe path (piecewise, eased per segment). */
+    /**
+     * Pose at progress [t] in 0..1 along the keyframe path.
+     *
+     * The whole phase is eased once (so the movement starts and ends softly) and the keyframes are
+     * joined with C1-continuous cubic splines, so the figure never stops at an intermediate keyframe.
+     * Non-cyclic motions use monotone (Fritsch–Carlson) tangents, which never overshoot a keyframe and
+     * therefore can't push a joint past the range the keyframes were validated for. Cyclic motions use
+     * periodic Catmull-Rom tangents so the loop has no visible seam.
+     */
     fun poseAt(t: Float): Pose {
         val clamped = t.coerceIn(0f, 1f)
+        val u = if (cyclic) clamped else Kinematics.ease(clamped)
+        if (frames.size == 2) return Kinematics.interpolate(frames[0], frames[1], u)
         val segs = frames.size - 1
-        val pos = clamped * segs
+        val pos = u * segs
         val i = pos.toInt().coerceAtMost(segs - 1)
-        val local = if (cyclic) pos - i else Kinematics.ease(pos - i)
-        return Kinematics.interpolate(frames[i], frames[i + 1], local)
+        val local = pos - i
+        return Pose(
+            torso = channel(i, local) { it.torso },
+            upperArm = channel(i, local) { it.upperArm },
+            forearm = channel(i, local) { it.forearm },
+            thigh = channel(i, local) { it.thigh },
+            shin = channel(i, local) { it.shin },
+            upperArmFar = if (frames.all { it.upperArmFar == null }) null else channel(i, local) { it.upperArmFar ?: it.upperArm },
+            forearmFar = if (frames.all { it.forearmFar == null }) null else channel(i, local) { it.forearmFar ?: it.forearm },
+            thighFar = if (frames.all { it.thighFar == null }) null else channel(i, local) { it.thighFar ?: it.thigh },
+            shinFar = if (frames.all { it.shinFar == null }) null else channel(i, local) { it.shinFar ?: it.shin },
+            foot = channel(i, local) { it.foot },
+            footFar = if (frames.all { it.footFar == null }) null else channel(i, local) { it.footFar ?: it.foot },
+        )
+    }
+
+    /** Cubic Hermite interpolation of one angle channel between knot [i] and [i]+1. */
+    private inline fun channel(i: Int, s: Float, get: (Pose) -> Float): Float {
+        val y0 = get(frames[i])
+        val y1 = get(frames[i + 1])
+        val m0 = tangent(i, get)
+        val m1 = tangent(i + 1, get)
+        val s2 = s * s
+        val s3 = s2 * s
+        return (2 * s3 - 3 * s2 + 1) * y0 + (s3 - 2 * s2 + s) * m0 + (-2 * s3 + 3 * s2) * y1 + (s3 - s2) * m1
+    }
+
+    private inline fun tangent(k: Int, get: (Pose) -> Float): Float {
+        val n = frames.size
+        val last = n - 1
+        // Secant slopes either side of knot k (knots are uniformly spaced, spacing = 1).
+        val dPrev: Float
+        val dNext: Float
+        if (cyclic) {
+            // Closed loop: the last keyframe repeats the first, so wrap using differences only
+            // (robust to the ±360° offsets introduced by unwrapping).
+            dPrev = if (k == 0) get(frames[last]) - get(frames[last - 1]) else get(frames[k]) - get(frames[k - 1])
+            dNext = if (k == last) get(frames[1]) - get(frames[0]) else get(frames[k + 1]) - get(frames[k])
+            return (dPrev + dNext) / 2f
+        }
+        if (k == 0) return get(frames[1]) - get(frames[0])
+        if (k == last) return get(frames[last]) - get(frames[last - 1])
+        dPrev = get(frames[k]) - get(frames[k - 1])
+        dNext = get(frames[k + 1]) - get(frames[k])
+        // Monotone: flat at local extrema, otherwise the harmonic mean of the secants.
+        if (dPrev * dNext <= 0f) return 0f
+        return 2f * dPrev * dNext / (dPrev + dNext)
     }
 }

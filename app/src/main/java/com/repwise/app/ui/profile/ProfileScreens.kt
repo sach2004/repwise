@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -124,36 +125,55 @@ fun ProfileScreen(onEditProfile: () -> Unit, onReminders: () -> Unit, onLearn: (
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> confirmImport = uri }
 
     Column(Modifier.fillMaxSize().background(c.bg)) {
-        ScreenHeader("Profile")
+        ScreenHeader("You")
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter)) {
             p?.let { pr ->
                 RCard(onClick = onEditProfile) {
-                    Text("${pr.age} yrs · ${Fmt.kg(pr.heightCm)} cm · ${Fmt.kg(pr.weightKg)} kg", style = R.type.headline, color = c.textPrimary)
-                    Text("${pr.primaryGoal.label} · ${pr.experience.label} · ${pr.daysPerWeek} days/week · ${pr.sessionMinutes} min", style = R.type.body, color = c.textSecondary)
-                    Spacer(Modifier.height(Spacing.s))
-                    Text("Edit profile & training setup ›", style = R.type.label, color = c.accent)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        StatBlock("${pr.age}", "years")
+                        StatBlock("${Fmt.kg(pr.heightCm)}", "cm")
+                        StatBlock("${Fmt.kg(pr.weightKg)}", "kg")
+                        StatBlock("${pr.daysPerWeek}×", "a week")
+                    }
+                    Spacer(Modifier.height(Spacing.m))
+                    Text("${pr.primaryGoal.label}, ${pr.experience.label.lowercase()}, ${pr.sessionMinutes} min sessions", style = R.type.body, color = c.textSecondary)
+                    Spacer(Modifier.height(Spacing.m))
+                    Text("Edit profile and training setup", style = R.type.label, color = c.textPrimary)
                 }
             }
             msg?.let {
                 Spacer(Modifier.height(Spacing.s))
-                RCard(onClick = vm::clearMessage) { Text(it, style = R.type.body, color = c.textPrimary) }
+                RCard(onClick = vm::clearMessage, color = c.accentSoft) { Text(it, style = R.type.body, color = c.textPrimary) }
             }
             SectionLabel("Settings")
-            ListRow("Edit profile", icon = Icons.Outlined.Person, onClick = onEditProfile)
-            ListRow("Nutrition targets", subtitle = "See how they're calculated, adjust them", icon = Icons.Outlined.Restaurant, onClick = onTargets)
-            ListRow("Reminders", subtitle = "Workouts, meals, water, weigh-ins", icon = Icons.Outlined.Notifications, onClick = onReminders)
-            ListRow("Learn", subtitle = "Evidence-based guides", icon = Icons.Outlined.Lightbulb, onClick = onLearn)
-            SectionLabel("Workout")
-            ToggleRow("Rest timer sound", app.restSound) { vm.saveApp(app.copy(restSound = it)) }
-            ToggleRow("Rest timer vibration", app.restVibrate) { vm.saveApp(app.copy(restVibrate = it)) }
-            ToggleRow("Keep screen on during workouts", app.keepScreenOn) { vm.saveApp(app.copy(keepScreenOn = it)) }
+            RowGroup {
+                ListRow("Edit profile", icon = Icons.Outlined.Person, onClick = onEditProfile)
+                Divider()
+                ListRow("Food targets", subtitle = "How they're calculated, and adjust them", icon = Icons.Outlined.Restaurant, onClick = onTargets)
+                Divider()
+                ListRow("Reminders", subtitle = "Workouts, meals, water, weigh-ins", icon = Icons.Outlined.Notifications, onClick = onReminders)
+                Divider()
+                ListRow("Learn", subtitle = "Short, evidence-based guides", icon = Icons.Outlined.Lightbulb, onClick = onLearn)
+            }
+            SectionLabel("During workouts")
+            RowGroup {
+                ToggleRow("Rest timer sound", app.restSound) { vm.saveApp(app.copy(restSound = it)) }
+                Divider()
+                ToggleRow("Rest timer vibration", app.restVibrate) { vm.saveApp(app.copy(restVibrate = it)) }
+                Divider()
+                ToggleRow("Keep screen on", app.keepScreenOn) { vm.saveApp(app.copy(keepScreenOn = it)) }
+            }
             SectionLabel("Your data")
-            Text("Everything is stored only on this phone. Repwise has no internet permission, no account and no analytics.", style = R.type.caption, color = c.textSecondary)
-            ListRow("Export backup", subtitle = "Save a JSON file you control. It contains your health data.", icon = Icons.Outlined.Download, onClick = { exporter.launch("repwise-backup-${LocalDate.now()}.json") })
-            ListRow("Restore from backup", subtitle = "Replaces all current data", icon = Icons.Outlined.Upload, onClick = { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
-            ListRow("Delete all data", subtitle = "Profile, workouts, food logs, photos", icon = Icons.Outlined.DeleteForever, onClick = { deleteStep = 1 })
+            RowGroup {
+                ListRow("Export backup", subtitle = "A JSON file you control. It contains your health data.", icon = Icons.Outlined.Download, onClick = { exporter.launch("repwise-backup-${LocalDate.now()}.json") })
+                Divider()
+                ListRow("Restore from backup", subtitle = "Replaces all current data", icon = Icons.Outlined.Upload, onClick = { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
+                Divider()
+                ListRow("Delete all data", subtitle = "Profile, workouts, food logs, photos", icon = Icons.Outlined.DeleteForever, onClick = { deleteStep = 1 })
+            }
+            Text("Everything stays on this phone. Repwise has no internet permission, no account and no analytics.", style = R.type.caption, color = c.textTertiary, modifier = Modifier.padding(top = Spacing.m))
             SectionLabel("About")
-            Text("Repwise 1.0 · Training guidance is general information based on published research (see Learn). It isn't medical advice. Stop if anything hurts and consult a qualified professional.", style = R.type.caption, color = c.textTertiary)
+            Text("Repwise 1.0. Training guidance is general information based on published research (see Learn). It isn't medical advice. Stop if anything hurts and see a qualified professional.", style = R.type.caption, color = c.textTertiary)
             Spacer(Modifier.height(Spacing.xl))
         }
     }
@@ -178,7 +198,13 @@ fun ProfileScreen(onEditProfile: () -> Unit, onReminders: () -> Unit, onLearn: (
 @Composable
 private fun ToggleRow(title: String, checked: Boolean, subtitle: String? = null, onChange: (Boolean) -> Unit) {
     ListRow(title, subtitle = subtitle, onClick = { onChange(!checked) }, trailing = {
-        Switch(checked = checked, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = R.colors.accent))
+        Switch(
+            checked = checked, onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = R.colors.selected, checkedThumbColor = R.colors.onSelected, checkedBorderColor = R.colors.selected,
+                uncheckedTrackColor = R.colors.surfaceAlt, uncheckedThumbColor = R.colors.textTertiary, uncheckedBorderColor = R.colors.surfaceAlt,
+            ),
+        )
     })
 }
 

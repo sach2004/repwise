@@ -4,7 +4,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -38,6 +49,25 @@ fun NumberField(
         modifier = modifier.fillMaxWidth(),
         colors = fieldColors(),
         textStyle = R.type.bodyStrong,
+        shape = RoundedCornerShape(16.dp),
+    )
+}
+
+/** Pill-shaped search box with a leading icon and a clear button. */
+@Composable
+fun SearchField(placeholder: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    val c = R.colors
+    TextField(
+        value = value, onValueChange = { onChange(it.take(80)) },
+        placeholder = { Text(placeholder, color = c.textTertiary) },
+        leadingIcon = { Icon(Icons.Outlined.Search, null, tint = c.textSecondary) },
+        trailingIcon = if (value.isNotEmpty()) ({ IconButton(onClick = { onChange("") }) { Icon(Icons.Outlined.Close, "Clear search", tint = c.textSecondary) } }) else null,
+        singleLine = true, shape = CircleShape, modifier = modifier.fillMaxWidth(), textStyle = R.type.bodyStrong,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = c.surface, unfocusedContainerColor = c.surface,
+            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+            cursorColor = c.accent, focusedTextColor = c.textPrimary, unfocusedTextColor = c.textPrimary,
+        ),
     )
 }
 
@@ -46,15 +76,16 @@ fun TextInput(label: String, value: String, onChange: (String) -> Unit, modifier
     OutlinedTextField(
         value = value, onValueChange = { onChange(it.take(80)) }, label = { Text(label) },
         placeholder = placeholder?.let { { Text(it) } }, singleLine = true, modifier = modifier.fillMaxWidth(),
-        colors = fieldColors(), textStyle = R.type.bodyStrong,
+        colors = fieldColors(), textStyle = R.type.bodyStrong, shape = RoundedCornerShape(16.dp),
     )
 }
 
 @Composable
 fun fieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = R.colors.accent, unfocusedBorderColor = R.colors.line,
-    focusedLabelColor = R.colors.accent, unfocusedLabelColor = R.colors.textSecondary,
+    focusedBorderColor = R.colors.textPrimary, unfocusedBorderColor = R.colors.line,
+    focusedLabelColor = R.colors.textPrimary, unfocusedLabelColor = R.colors.textSecondary,
     cursorColor = R.colors.accent, focusedContainerColor = R.colors.surface, unfocusedContainerColor = R.colors.surface,
+    focusedTextColor = R.colors.textPrimary, unfocusedTextColor = R.colors.textPrimary,
 )
 
 @OptIn(ExperimentalLayoutApi::class)

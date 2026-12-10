@@ -1,0 +1,7 @@
+Archivo typeface — Copyright 2016–2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+The full licence text is available at https://openfontlicense.org/open-font-license-official-text/
+
+The TTF files in app/src/main/res/font are static instances (weights 400–800, widths 68–100)
+generated from the variable Archivo font distributed via Fontsource (@fontsource-variable/archivo).

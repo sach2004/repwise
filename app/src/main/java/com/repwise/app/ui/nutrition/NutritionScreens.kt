@@ -1,6 +1,26 @@
 package com.repwise.app.ui.nutrition
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,88 +75,17 @@ import kotlin.math.roundToInt
 @Composable
 fun NutritionScreen(onAddFood: (String, Long) -> Unit, onTargets: () -> Unit, vm: NutritionViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
-    val c = R.colors
     var deleting by remember { mutableStateOf<FoodLogEntity?>(null) }
     var savingMeal by remember { mutableStateOf<MealType?>(null) }
-    Column(Modifier.fillMaxSize().background(c.bg)) {
-        ScreenHeader("Nutrition") { IconButton(onClick = onTargets) { Icon(Icons.Outlined.Tune, "Targets", tint = c.textPrimary) } }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { vm.shiftDay(-1) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous day", tint = c.textPrimary) }
-                Text(if (s.day == today()) "Today" else Fmt.day(s.day), style = R.type.headline, color = c.textPrimary, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                IconButton(onClick = { vm.shiftDay(1) }, enabled = s.day < today()) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next day", tint = if (s.day < today()) c.textPrimary else c.textTertiary) }
-            }
-            s.targets?.let { t ->
-                RCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        MetricRing((s.kcal / t.calories).toFloat(), 108.dp, 10.dp, c.accent) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("${s.kcal.roundToInt()}", style = R.type.number, color = c.textPrimary)
-                                Text("of ${t.calories}", style = R.type.caption, color = c.textSecondary)
-                            }
-                        }
-                        Spacer(Modifier.size(Spacing.l))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                            MacroRow("Protein", s.protein, t.proteinG, c.protein)
-                            MacroRow("Carbs", s.carbs, t.carbsG, c.carbs)
-                            MacroRow("Fat", s.fat, t.fatG, c.fat)
-                            MacroRow("Fibre", s.fibre, t.fibreG, c.fibre)
-                        }
-                    }
-                    if (s.logs.any { it.estimated }) {
-                        Spacer(Modifier.height(Spacing.s))
-                        Text("Includes estimated values for some dishes.", style = R.type.caption, color = c.textTertiary)
-                    }
-                }
-                Spacer(Modifier.height(Spacing.m))
-                RCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.WaterDrop, null, tint = c.fibre)
-                        Spacer(Modifier.size(Spacing.s))
-                        Text("Water", style = R.type.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
-                        Text("${s.water} / ${t.waterMl} ml", style = R.type.label, color = c.textSecondary)
-                    }
-                    Spacer(Modifier.height(Spacing.s))
-                    LinearMeter(s.water / t.waterMl.toFloat(), c.fibre)
-                    Spacer(Modifier.height(Spacing.m))
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                        SecondaryButton("+250 ml", { vm.addWater(250) })
-                        SecondaryButton("+500 ml", { vm.addWater(500) })
-                        if (s.water > 0) GhostButton("Undo", { vm.undoWater() })
-                    }
-                }
-            }
-            MealType.entries.forEach { meal ->
-                val items = s.meal(meal)
-                SectionLabel("${meal.label}${if (items.isNotEmpty()) " · ${items.sumOf { it.kcal }.roundToInt()} kcal" else ""}") {
-                    if (items.size >= 2) GhostButton("Save meal", { savingMeal = meal })
-                }
-                RCard(padding = androidx.compose.foundation.layout.PaddingValues(horizontal = Spacing.l, vertical = Spacing.s)) {
-                    items.forEach { l ->
-                        Row(Modifier.fillMaxWidth().clickable { deleting = l }.padding(vertical = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(l.name, style = R.type.bodyStrong, color = c.textPrimary)
-                                Text("${Fmt.int(l.grams)} g · P ${l.protein.roundToInt()} · C ${l.carbs.roundToInt()} · F ${l.fat.roundToInt()}" + if (l.estimated) " · est." else "", style = R.type.caption, color = c.textSecondary)
-                            }
-                            Text("${l.kcal.roundToInt()}", style = R.type.bodyStrong, color = c.textPrimary)
-                        }
-                        Divider()
-                    }
-                    Row(Modifier.fillMaxWidth().clickable { onAddFood(meal.name, s.day) }.padding(vertical = Spacing.m), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Add, null, tint = c.accent, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.size(Spacing.s))
-                        Text("Add food", style = R.type.label, color = c.accent)
-                    }
-                }
-            }
-            Spacer(Modifier.height(Spacing.xl))
-        }
-    }
+    NutritionContent(
+        s, onAddFood = onAddFood, onTargets = onTargets, onShiftDay = vm::shiftDay, onAddWater = vm::addWater, onUndoWater = vm::undoWater,
+        onItem = { deleting = it }, onSaveMeal = { savingMeal = it },
+    )
     deleting?.let { l ->
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text(l.name) },
-            text = { Text("${Fmt.int(l.grams)} g · ${l.kcal.roundToInt()} kcal · ${l.protein.roundToInt()} g protein") },
+            text = { Text("${Fmt.int(l.grams)} g, ${l.kcal.roundToInt()} kcal, ${l.protein.roundToInt()} g protein") },
             confirmButton = { TextButton(onClick = { vm.delete(l.id); deleting = null }) { Text("Remove", color = R.colors.critical) } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Keep") } },
         )
@@ -153,7 +102,119 @@ fun NutritionScreen(onAddFood: (String, Long) -> Unit, onTargets: () -> Unit, vm
     }
 }
 
-private enum class FoodTab(val label: String) { SEARCH("Search"), COMBOS("Indian plates"), SAVED("Saved meals"), CUSTOM("My foods") }
+@Composable
+fun NutritionContent(
+    s: NutritionState,
+    onAddFood: (String, Long) -> Unit, onTargets: () -> Unit, onShiftDay: (Int) -> Unit,
+    onAddWater: (Int) -> Unit, onUndoWater: () -> Unit, onItem: (FoodLogEntity) -> Unit, onSaveMeal: (MealType) -> Unit,
+) {
+    val c = R.colors
+    Column(Modifier.fillMaxSize().background(c.bg)) {
+        ScreenHeader("Food") { IconCircle(Icons.Outlined.Tune, "Targets", onTargets) }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconCircle(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous day", { onShiftDay(-1) }, size = 38.dp)
+                AnimatedContent(s.day, transitionSpec = {
+                    val dir = if (targetState > initialState) 1 else -1
+                    (slideInHorizontally { it / 2 * dir } + fadeIn()) togetherWith (slideOutHorizontally { -it / 2 * dir } + fadeOut())
+                }, modifier = Modifier.weight(1f), label = "day") { d ->
+                    Text(if (d == today()) "Today" else Fmt.day(d), style = R.type.headline, color = c.textPrimary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                }
+                IconCircle(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next day", { onShiftDay(1) }, size = 38.dp, enabled = s.day < today())
+            }
+            Spacer(Modifier.height(Spacing.m))
+            s.targets?.let { t ->
+                RCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        MetricRing((s.kcal / t.calories).toFloat(), 132.dp, 12.dp, c.accent) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("${s.kcal.roundToInt()}", style = R.type.numberLarge, color = c.textPrimary)
+                                Text("of ${t.calories} kcal", style = R.type.caption, color = c.textSecondary)
+                            }
+                        }
+                        Spacer(Modifier.width(Spacing.l))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                            MacroRow("Protein", s.protein, t.proteinG, c.protein)
+                            MacroRow("Carbs", s.carbs, t.carbsG, c.carbs)
+                            MacroRow("Fat", s.fat, t.fatG, c.fat)
+                        }
+                    }
+                    Spacer(Modifier.height(Spacing.m))
+                    MacroRow("Fibre", s.fibre, t.fibreG, c.fibre)
+                    if (s.logs.any { it.estimated }) {
+                        Spacer(Modifier.height(Spacing.s))
+                        Text("Includes estimated values for some dishes.", style = R.type.caption, color = c.textTertiary)
+                    }
+                }
+                Spacer(Modifier.height(Spacing.m))
+                WaterCard(s.water, t.waterMl, onAddWater, onUndoWater)
+            }
+            MealType.entries.forEach { meal ->
+                val items = s.meal(meal)
+                SectionLabel(meal.label, trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (items.size >= 2) GhostButton("Save meal", { onSaveMeal(meal) }, color = c.textSecondary)
+                        if (items.isNotEmpty()) Text("${items.sumOf { it.kcal }.roundToInt()} kcal", style = R.type.label, color = c.textPrimary)
+                    }
+                })
+                RCard(padding = PaddingValues(horizontal = Spacing.l, vertical = Spacing.xs)) {
+                    items.forEach { l ->
+                        Row(Modifier.fillMaxWidth().pressable(scale = 0.985f) { onItem(l) }.padding(vertical = Spacing.m), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(l.name, style = R.type.bodyStrong, color = c.textPrimary)
+                                Text("${Fmt.int(l.grams)} g, P ${l.protein.roundToInt()}, C ${l.carbs.roundToInt()}, F ${l.fat.roundToInt()}" + if (l.estimated) " (est.)" else "", style = R.type.caption, color = c.textSecondary)
+                            }
+                            Text("${l.kcal.roundToInt()}", style = R.type.number, color = c.textPrimary)
+                        }
+                        Divider()
+                    }
+                    Row(Modifier.fillMaxWidth().pressable(scale = 0.985f, haptic = true) { onAddFood(meal.name, s.day) }.padding(vertical = Spacing.m), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(28.dp).clip(CircleShape).background(c.surfaceAlt), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.Add, null, tint = c.textPrimary, modifier = Modifier.size(18.dp))
+                        }
+                        Spacer(Modifier.width(Spacing.m))
+                        Text("Add food", style = R.type.label, color = c.textPrimary)
+                    }
+                }
+            }
+            Spacer(Modifier.height(Spacing.xl))
+        }
+    }
+}
+
+/** Water as a level that rises on a spring when you log a glass. */
+@Composable
+private fun WaterCard(ml: Int, target: Int, onAdd: (Int) -> Unit, onUndo: () -> Unit) {
+    val c = R.colors
+    val level = remember { Animatable(0f) }
+    LaunchedEffect(ml, target) { level.animateTo((ml / target.toFloat()).coerceIn(0f, 1f), spring(dampingRatio = 0.55f, stiffness = 90f)) }
+    RCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(width = 46.dp, height = 64.dp).clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 16.dp, bottomEnd = 16.dp)).background(c.surfaceAlt)) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val h = size.height * level.value
+                    drawRect(Brush.verticalGradient(listOf(c.water.copy(alpha = 0.75f), c.water), size.height - h, size.height), topLeft = Offset(0f, size.height - h), size = Size(size.width, h))
+                }
+            }
+            Spacer(Modifier.width(Spacing.l))
+            Column(Modifier.weight(1f)) {
+                Text("Water", style = R.type.label, color = c.textSecondary)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    RollingText("%,d".format(ml), R.type.numberLarge, c.textPrimary)
+                    Text(" / %,d ml".format(target), style = R.type.label, color = c.textTertiary, modifier = Modifier.padding(bottom = 6.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(Spacing.m))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            SecondaryButton("+250 ml", { onAdd(250) }, Modifier.weight(1f))
+            SecondaryButton("+500 ml", { onAdd(500) }, Modifier.weight(1f))
+            if (ml > 0) SecondaryButton("Undo", onUndo)
+        }
+    }
+}
+
+private enum class FoodTab(val label: String) { SEARCH("Search"), COMBOS("Plates"), SAVED("Saved"), CUSTOM("My foods") }
 
 @Composable
 fun FoodSearchScreen(meal: String, epochDay: Long, onBack: () -> Unit, vm: FoodSearchViewModel = hiltViewModel()) {
@@ -173,7 +234,7 @@ fun FoodSearchScreen(meal: String, epochDay: Long, onBack: () -> Unit, vm: FoodS
         }
         when (tab) {
             FoodTab.SEARCH -> Column(Modifier.fillMaxSize()) {
-                Column(Modifier.padding(horizontal = Spacing.gutter)) { TextInput("Search foods (e.g. dal, roti, paneer)", s.query, vm::setQuery) }
+                Column(Modifier.padding(horizontal = Spacing.gutter)) { com.repwise.app.ui.common.SearchField("Dal, roti, paneer, eggs…", s.query, vm::setQuery) }
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = Spacing.gutter)) {
                     if (s.query.isBlank() && s.recent.isNotEmpty()) {
                         item { SectionLabel("Recent") }
@@ -247,7 +308,7 @@ private fun FoodRow(f: Food, onClick: () -> Unit) {
                 style = R.type.caption, color = c.textSecondary,
             )
         }
-        Icon(Icons.Outlined.Add, "Add ${f.name}", tint = c.accent)
+        IconCircle(Icons.Outlined.Add, "Add ${f.name}", onClick, size = 34.dp)
     }
 }
 

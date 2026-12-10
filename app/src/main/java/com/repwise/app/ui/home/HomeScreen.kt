@@ -2,6 +2,13 @@ package com.repwise.app.ui.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material3.Icon
+import com.repwise.app.animation.ExerciseDemo
+import com.repwise.app.ui.workout.ExerciseThumb
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -125,112 +132,146 @@ fun HomeScreen(
     vm: HomeViewModel = hiltViewModel(),
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
+    HomeContent(s, LocalDate.now(), LocalTime.now().hour, onStartDay, onResume, onNutrition, onProgress, onArticle)
+}
+
+@Composable
+fun HomeContent(
+    s: HomeState, today: LocalDate, hour: Int,
+    onStartDay: (Int) -> Unit, onResume: () -> Unit, onNutrition: () -> Unit, onProgress: () -> Unit, onArticle: (String) -> Unit,
+) {
     val c = R.colors
     Column(Modifier.fillMaxSize().background(c.bg).verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = Spacing.gutter)) {
+        Spacer(Modifier.height(Spacing.xl))
+        Text(Fmt.day(today.toEpochDay()), style = R.type.label, color = c.textSecondary)
+        Text(when (hour) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" }, style = R.type.display, color = c.textPrimary)
         Spacer(Modifier.height(Spacing.l))
-        val hour = LocalTime.now().hour
-        Text(LocalDate.now().let { Fmt.day(it.toEpochDay()) }.uppercase(), style = R.type.overline, color = c.textTertiary)
-        Text(when (hour) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" }, style = R.type.title, color = c.textPrimary)
 
-        // ---- Primary action: today's workout ----
-        Spacer(Modifier.height(Spacing.l))
         val active = s.inProgress
         val next = s.nextDay
         when {
             active != null -> RCard(onClick = onResume) {
-                Text("IN PROGRESS", style = R.type.overline, color = c.accent)
-                Spacer(Modifier.height(Spacing.xs))
-                Text(active.dayName, style = R.type.title, color = c.textPrimary)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(c.accent))
+                    Spacer(Modifier.width(Spacing.s))
+                    Text("In progress", style = R.type.label, color = c.accentInk)
+                }
+                Spacer(Modifier.height(Spacing.s))
+                Text(active.dayName, style = R.type.displaySmall, color = c.textPrimary)
                 Text("Pick up where you left off.", style = R.type.body, color = c.textSecondary)
                 Spacer(Modifier.height(Spacing.l))
                 PrimaryButton("Resume workout", onResume, icon = Icons.Outlined.PlayArrow)
             }
-            next != null -> RCard {
-                Text(
-                    when { s.trainedToday -> "DONE FOR TODAY · NEXT UP"; s.trainingToday -> "TODAY'S WORKOUT"; else -> "REST DAY · NEXT SESSION" },
-                    style = R.type.overline, color = if (s.trainingToday && !s.trainedToday) c.accent else c.textTertiary,
-                )
-                Spacer(Modifier.height(Spacing.xs))
-                Text(next.name, style = R.type.title, color = c.textPrimary)
-                Text("${next.focus} · ~${s.minutes} min", style = R.type.body, color = c.textSecondary)
-                Spacer(Modifier.height(Spacing.m))
-                next.exercises.filter { !it.isCardio }.take(4).forEach { pr ->
-                    Row(Modifier.padding(vertical = 3.dp)) {
-                        Text(ExerciseCatalog.get(pr.exerciseId)?.name ?: pr.exerciseId, style = R.type.body, color = c.textPrimary, modifier = Modifier.weight(1f))
-                        Text("${pr.sets} × ${pr.repLabel}", style = R.type.body, color = c.textSecondary)
-                    }
-                }
-                val more = next.exercises.size - 4
-                if (more > 0) Text("+ $more more", style = R.type.caption, color = c.textTertiary)
-                Spacer(Modifier.height(Spacing.l))
-                PrimaryButton(if (s.trainingToday && !s.trainedToday) "Start workout" else "Train anyway", { onStartDay(s.nextDayIndex) }, icon = Icons.Outlined.PlayArrow)
-                if (!s.trainingToday || s.trainedToday) {
-                    Spacer(Modifier.height(Spacing.s))
-                    Text("Rest is when you adapt. Your programme waits — nothing is lost by resting.", style = R.type.caption, color = c.textTertiary)
-                }
-            }
+            next != null -> TodayCard(s, next, onStartDay)
             !s.loading -> RCard { Text("Your plan is being prepared…", style = R.type.body, color = c.textSecondary) }
         }
 
-        // ---- Nutrition snapshot ----
-        s.targets?.let { t ->
-            SectionLabel("Today's nutrition")
-            RCard(onClick = onNutrition) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    MetricRing((s.kcal / t.calories).toFloat(), 92.dp, 9.dp, c.accent) {
+        Spacer(Modifier.height(Spacing.m))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            s.targets?.let { t ->
+                RCard(Modifier.weight(1f), onClick = onNutrition) {
+                    Text("Food", style = R.type.label, color = c.textSecondary)
+                    Spacer(Modifier.height(Spacing.m))
+                    MetricRing((s.kcal / t.calories).toFloat(), 96.dp, 9.dp, c.accent, Modifier.align(Alignment.CenterHorizontally)) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("${(t.calories - s.kcal).toInt().coerceAtLeast(0)}", style = R.type.number, color = c.textPrimary)
                             Text("kcal left", style = R.type.caption, color = c.textSecondary)
                         }
                     }
-                    Spacer(Modifier.padding(start = Spacing.l))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                        MacroRow("Protein", s.protein, t.proteinG, c.protein)
-                        MacroRow("Water", s.water.toDouble(), t.waterMl, c.fibre, unit = "ml")
-                    }
+                    Spacer(Modifier.height(Spacing.m))
+                    MacroRow("Protein", s.protein, t.proteinG, c.protein)
                 }
             }
-        }
-
-        // ---- Week & consistency ----
-        s.profile?.let { p ->
-            SectionLabel("This week")
-            RCard(onClick = onProgress) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    (1..7).forEach { d ->
-                        val done = d in s.weekDone
-                        val planned = d in p.trainingDays
-                        val isToday = LocalDate.now().dayOfWeek.value == d
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(Fmt.weekdayShort(d).take(1), style = R.type.caption, color = if (isToday) c.textPrimary else c.textTertiary)
-                            Spacer(Modifier.height(6.dp))
-                            Box(
-                                Modifier.size(28.dp).clip(CircleShape)
-                                    .background(if (done) c.accent else c.surface)
-                                    .border(1.5.dp, when { done -> c.accent; planned -> c.textTertiary; else -> c.line }, CircleShape),
-                            )
+            s.profile?.let { p ->
+                RCard(Modifier.weight(1f), onClick = onProgress) {
+                    Text("This week", style = R.type.label, color = c.textSecondary)
+                    Spacer(Modifier.height(Spacing.m))
+                    val st = s.streak
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("${st?.thisWeekDone ?: s.weekDone.size}", style = R.type.numberLarge, color = c.textPrimary)
+                        Text(" / ${st?.thisWeekTarget ?: p.daysPerWeek}", style = R.type.number, color = c.textTertiary)
+                    }
+                    Text("sessions", style = R.type.caption, color = c.textSecondary)
+                    Spacer(Modifier.height(Spacing.m))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        (1..7).forEach { d ->
+                            val done = d in s.weekDone
+                            val planned = d in p.trainingDays
+                            val isToday = today.dayOfWeek.value == d
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(
+                                    Modifier.size(14.dp).clip(CircleShape)
+                                        .background(if (done) c.accent else if (planned) c.surfaceHigh else c.surfaceAlt)
+                                        .then(if (isToday && !done) Modifier.border(1.5.dp, c.textPrimary, CircleShape) else Modifier),
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(Fmt.weekdayShort(d).take(1), style = R.type.caption, color = if (isToday) c.textPrimary else c.textTertiary)
+                            }
                         }
                     }
-                }
-                Spacer(Modifier.height(Spacing.l))
-                s.streak?.let { st ->
-                    Row {
-                        StatBlock("${st.thisWeekDone}/${st.thisWeekTarget}", "sessions this week", Modifier.weight(1f))
-                        StatBlock("${st.current} wk", "consistency streak", Modifier.weight(1f), accent = st.current > 0)
+                    if ((st?.current ?: 0) > 0) {
+                        Spacer(Modifier.height(Spacing.m))
+                        Text("${st?.current} week streak", style = R.type.label, color = c.accentInk)
                     }
                 }
             }
         }
 
         s.tip?.let { a ->
-            SectionLabel("Learn")
+            SectionLabel("Worth knowing")
             RCard(onClick = { onArticle(a.id) }) {
                 Text(a.title, style = R.type.headline, color = c.textPrimary)
+                Spacer(Modifier.height(4.dp))
                 Text(a.summary, style = R.type.body, color = c.textSecondary)
-                Spacer(Modifier.height(Spacing.s))
-                Text("${a.minutes} min read", style = R.type.caption, color = c.textTertiary, textAlign = TextAlign.Start)
+                Spacer(Modifier.height(Spacing.m))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${a.minutes} min read", style = R.type.label, color = c.textPrimary)
+                    Spacer(Modifier.width(6.dp))
+                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = c.textPrimary, modifier = Modifier.size(16.dp))
+                }
             }
         }
         Spacer(Modifier.height(Spacing.xl))
+    }
+}
+
+/** The day's workout, with its first lift playing live so you see what you're about to do. */
+@Composable
+private fun TodayCard(s: HomeState, next: PlannedDay, onStartDay: (Int) -> Unit) {
+    val c = R.colors
+    val due = s.trainingToday && !s.trainedToday
+    val lifts = next.exercises.filter { !it.isCardio }
+    val hero = lifts.firstOrNull()?.let { ExerciseCatalog.get(it.exerciseId) }
+    RCard(padding = PaddingValues(0.dp)) {
+        Column(Modifier.padding(start = Spacing.l + 2.dp, end = Spacing.l + 2.dp, top = Spacing.l + 2.dp)) {
+            Text(
+                when { s.trainedToday -> "Done today. Next up"; due -> "Today"; else -> "Rest day. Next session" },
+                style = R.type.label, color = if (due) c.accentInk else c.textSecondary,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(next.name, style = R.type.displaySmall, color = c.textPrimary)
+            Text("${next.focus}, about ${s.minutes} min", style = R.type.body, color = c.textSecondary)
+        }
+        if (hero != null) {
+            Spacer(Modifier.height(Spacing.m))
+            ExerciseDemo(hero, compact = true, aspect = 1.75f, modifier = Modifier.padding(horizontal = Spacing.s))
+        }
+        Column(Modifier.padding(horizontal = Spacing.l + 2.dp, vertical = Spacing.m)) {
+            lifts.take(3).forEach { pr ->
+                val e = ExerciseCatalog.get(pr.exerciseId)
+                Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    e?.let { ExerciseThumb(it, Modifier.size(36.dp), round = true) }
+                    Spacer(Modifier.width(Spacing.m))
+                    Text(e?.name ?: pr.exerciseId, style = R.type.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
+                    Text("${pr.sets} × ${pr.repLabel}", style = R.type.label, color = c.textSecondary)
+                }
+            }
+            val more = next.exercises.size - 3
+            if (more > 0) Text("and $more more", style = R.type.caption, color = c.textTertiary, modifier = Modifier.padding(start = 48.dp, top = 2.dp))
+            Spacer(Modifier.height(Spacing.l))
+            if (due) PrimaryButton("Start workout", { onStartDay(s.nextDayIndex) }, icon = Icons.Outlined.PlayArrow)
+            else SecondaryButton("Train anyway", { onStartDay(s.nextDayIndex) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.PlayArrow)
+            if (!due) Text("Resting is part of the plan. Nothing is lost.", style = R.type.caption, color = c.textTertiary, modifier = Modifier.padding(top = Spacing.s).align(Alignment.CenterHorizontally))
+        }
     }
 }

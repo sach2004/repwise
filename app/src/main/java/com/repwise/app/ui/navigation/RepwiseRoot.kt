@@ -1,7 +1,49 @@
 package com.repwise.app.ui.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import com.repwise.app.core.designsystem.RMotion
+import com.repwise.app.core.designsystem.rememberHaptics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,9 +55,6 @@ import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -99,20 +138,24 @@ class RootViewModel @Inject constructor(store: SettingsStore) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.Eagerly, StartState.Loading)
 }
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
+private data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 private val tabs = listOf(
-    Tab(Routes.HOME, "Today", Icons.Outlined.Home),
-    Tab(Routes.TRAIN, "Train", Icons.Outlined.FitnessCenter),
-    Tab(Routes.NUTRITION, "Nutrition", Icons.Outlined.Restaurant),
-    Tab(Routes.PROGRESS, "Progress", Icons.Outlined.Insights),
-    Tab(Routes.PROFILE, "Profile", Icons.Outlined.Person),
+    Tab(Routes.HOME, "Today", Icons.Outlined.Home, Icons.Rounded.Home),
+    Tab(Routes.TRAIN, "Train", Icons.Outlined.FitnessCenter, Icons.Rounded.FitnessCenter),
+    Tab(Routes.NUTRITION, "Food", Icons.Outlined.Restaurant, Icons.Rounded.Restaurant),
+    Tab(Routes.PROGRESS, "Progress", Icons.Outlined.Insights, Icons.Rounded.Insights),
+    Tab(Routes.PROFILE, "You", Icons.Outlined.Person, Icons.Rounded.Person),
 )
+private val tabRoutes = tabs.map { it.route }.toSet()
 
 fun NavHostController.goTab(route: String) = navigate(route) {
     popUpTo(graph.findStartDestination().id) { saveState = true }
     launchSingleTop = true
     restoreState = true
 }
+
+private val pushSpring = spring(dampingRatio = 0.9f, stiffness = 420f, visibilityThreshold = IntOffset(1, 1))
+private val fadeQuick = tween<Float>(180)
 
 @Composable
 fun RepwiseRoot(vm: RootViewModel = hiltViewModel()) {
@@ -126,27 +169,13 @@ fun RepwiseRoot(vm: RootViewModel = hiltViewModel()) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val current = entry?.destination?.route
-    val showBar = tabs.any { it.route == current }
+    val showBar = current in tabRoutes
 
     Scaffold(
         containerColor = R.colors.bg,
         bottomBar = {
-            if (showBar) {
-                NavigationBar(containerColor = R.colors.surface, tonalElevation = androidx.compose.ui.unit.Dp(0f)) {
-                    tabs.forEach { t ->
-                        NavigationBarItem(
-                            selected = current == t.route,
-                            onClick = { nav.goTab(t.route) },
-                            icon = { Icon(t.icon, contentDescription = null) },
-                            label = { Text(t.label, style = R.type.caption) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = R.colors.accent, selectedTextColor = R.colors.accent,
-                                indicatorColor = R.colors.accentSoft, unselectedIconColor = R.colors.textTertiary,
-                                unselectedTextColor = R.colors.textTertiary,
-                            ),
-                        )
-                    }
-                }
+            AnimatedVisibility(showBar, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+                FloatingTabBar(current) { nav.goTab(it) }
             }
         },
     ) { inner ->
@@ -154,7 +183,30 @@ fun RepwiseRoot(vm: RootViewModel = hiltViewModel()) {
             navController = nav,
             startDestination = startRoute,
             modifier = Modifier.padding(bottom = inner.calculateBottomPadding()),
-            enterTransition = { fadeIn() }, exitTransition = { fadeOut() },
+            enterTransition = {
+                val from = initialState.destination.route; val to = targetState.destination.route
+                when {
+                    from in tabRoutes && to in tabRoutes -> fadeIn(tween(240, delayMillis = 60)) + scaleIn(tween(320, easing = RMotion.emphasized), initialScale = 0.985f)
+                    to == Routes.WORKOUT -> slideInVertically(pushSpring) { it } + fadeIn(fadeQuick)
+                    else -> slideInHorizontally(pushSpring) { it / 3 } + fadeIn(fadeQuick)
+                }
+            },
+            exitTransition = {
+                val from = initialState.destination.route; val to = targetState.destination.route
+                when {
+                    from in tabRoutes && to in tabRoutes -> fadeOut(tween(120))
+                    to == Routes.WORKOUT -> fadeOut(tween(260)) + scaleOut(tween(320), targetScale = 0.96f)
+                    else -> slideOutHorizontally(pushSpring) { -it / 8 } + fadeOut(tween(220))
+                }
+            },
+            popEnterTransition = {
+                if (initialState.destination.route == Routes.WORKOUT) fadeIn(tween(260)) + scaleIn(tween(320), initialScale = 0.96f)
+                else slideInHorizontally(pushSpring) { -it / 8 } + fadeIn(fadeQuick)
+            },
+            popExitTransition = {
+                if (initialState.destination.route == Routes.WORKOUT) slideOutVertically(pushSpring) { it } + fadeOut(tween(220))
+                else slideOutHorizontally(pushSpring) { it / 3 } + fadeOut(fadeQuick)
+            },
         ) {
             composable(Routes.ONBOARDING) {
                 OnboardingScreen(onDone = { nav.navigate(Routes.PLAN_REVEAL) { popUpTo(Routes.ONBOARDING) { inclusive = true } } })
@@ -232,6 +284,51 @@ fun RepwiseRoot(vm: RootViewModel = hiltViewModel()) {
             }
             composable(Routes.REMINDERS) { RemindersScreen(onBack = { nav.popBackStack() }) }
             composable(Routes.EDIT_PROFILE) { EditProfileScreen(onBack = { nav.popBackStack() }) }
+        }
+    }
+}
+
+/**
+ * Floating tab bar. A pill indicator slides to the selected tab on a spring; the selected icon
+ * swaps to its filled variant and pops slightly.
+ */
+@Composable
+private fun FloatingTabBar(current: String?, onSelect: (String) -> Unit) {
+    val c = R.colors
+    val haptics = rememberHaptics()
+    val index = tabs.indexOfFirst { it.route == current }.coerceAtLeast(0)
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 10.dp, top = 6.dp)) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().height(64.dp)
+                .shadow(if (c.isDark) 0.dp else 18.dp, CircleShape, ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.08f), spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f))
+                .clip(CircleShape).background(if (c.isDark) c.surfaceAlt else c.surface).padding(6.dp),
+        ) {
+            val w = maxWidth / tabs.size
+            val x by animateDpAsState(w * index, spring(dampingRatio = 0.72f, stiffness = 520f), label = "tabIndicator")
+            Box(Modifier.offset(x = x).width(w).fillMaxHeight().clip(CircleShape).background(if (c.isDark) c.surfaceHigh else c.surfaceAlt))
+            Row(Modifier.fillMaxWidth().fillMaxHeight()) {
+                tabs.forEachIndexed { i, t ->
+                    val sel = i == index
+                    val pop by animateFloatAsState(if (sel) 1f else 0.92f, spring(dampingRatio = 0.45f, stiffness = 600f), label = "tabPop")
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
+                            .clickable(interactionSource = androidx.compose.runtime.remember { MutableInteractionSource() }, indication = null, role = Role.Tab) {
+                                if (!sel) { haptics.tick(); onSelect(t.route) }
+                            }
+                            .semantics { selected = sel; contentDescription = t.label },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                    ) {
+                        Icon(
+                            if (sel) t.selectedIcon else t.icon, null,
+                            tint = if (sel) c.textPrimary else c.textTertiary,
+                            modifier = Modifier.size(22.dp).graphicsLayer { scaleX = pop; scaleY = pop },
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(t.label, style = R.type.caption, color = if (sel) c.textPrimary else c.textTertiary, maxLines = 1)
+                    }
+                }
+            }
         }
     }
 }
