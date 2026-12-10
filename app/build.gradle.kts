@@ -15,8 +15,8 @@ android {
         applicationId = "com.repwise.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
         testInstrumentationRunner = "com.repwise.app.HiltTestRunner"
         vectorDrawables { useSupportLibrary = true }
     }
@@ -43,6 +43,7 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
+            if (System.getenv("REPWISE_KEYSTORE") != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 
